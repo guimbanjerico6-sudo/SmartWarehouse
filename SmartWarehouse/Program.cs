@@ -4,10 +4,6 @@ using System.Linq;
 
 namespace SmartWareHouse
 {
-    // --- ENUMS ---
-    // Syntax: "enum Name { Value1 = 1, ... }"
-    // Why: Replaces "magic numbers" (1, 2, 3) with readable names.
-    // Specifying "= 1" ensures 'Electronics' is always ID 1, even if we add new items later.
     enum ItemCategory
     {
         Electronics = 1,
@@ -21,23 +17,21 @@ namespace SmartWareHouse
     {
         static void Main(string[] args)
         {
-            // --- GENERICS & LISTS ---
-            // Syntax: List<Type> name = new List<Type>();
-            // Why: <Product> enforces Type Safety. Only 'Product' objects (or its children) go here.
-            List<Product> products = new List<Product>();
+            // UPGRADE #1: DICTIONARY (SPEED) ⚡
+            // Key = String (Name), Value = Product
+            // Why: Finding an item is now instant (O(1)), instead of searching the whole pile.
+            Dictionary<string, Product> inventory = new Dictionary<string, Product>();
 
-            // Syntax: while(true) creates an infinite loop.
-            // Why: We need the menu to keep showing up until the user explicitly chooses "Exit".
             while (true)
             {
                 try
                 {
-                    Console.WriteLine("--- Welcome to Smart Warehouse ---");
-                    Console.WriteLine("1.Add Product");
-                    Console.WriteLine("2.View Inventory");
-                    Console.WriteLine("3.Process Shipping");
-                    Console.WriteLine("4.Run Low Stock Report");
-                    Console.WriteLine("5.Exit");
+                    Console.WriteLine("\n--- Welcome to Smart Warehouse (Pro Version) ---");
+                    Console.WriteLine("1. Add Product");
+                    Console.WriteLine("2. View Inventory");
+                    Console.WriteLine("3. Process Shipping");
+                    Console.WriteLine("4. Run Low Stock Report");
+                    Console.WriteLine("5. Exit");
 
                     string input = Console.ReadLine();
 
@@ -46,90 +40,65 @@ namespace SmartWareHouse
                         Console.Write("Enter product name: ");
                         string name = Console.ReadLine();
 
-                        // Nested Try/Catch to handle specific number format errors for Price/Qty
+                        // Check duplicate BEFORE asking for details (Optimization)
+                        if (inventory.ContainsKey(name))
+                        {
+                            Console.WriteLine($"Error: Product '{name}' already exists!");
+                            continue; // Skip to next loop
+                        }
+
                         try
                         {
                             Console.Write("Enter product price: ");
-                            // Syntax: int.Parse() converts String ("500") -> Int (500).
                             int price = int.Parse(Console.ReadLine());
 
-                            if (price < 0)
-                            {
-                                Console.WriteLine("Price cannot be negative.");
-                                return;
-                            }
+                            // Note: We REMOVED the "if (price < 0)" check here!
+                            // We are trusting the Product class to handle it now. 🛡️
 
                             Console.WriteLine("--- Select Product Category ---");
-
-                            // Syntax: (int)Enum.Value
-                            // Why: This "Casts" the word 'Electronics' into the number '1' for the user to see.
                             Console.WriteLine($"{(int)ItemCategory.Electronics}. Electronics");
                             Console.WriteLine($"{(int)ItemCategory.Clothing}. Clothing");
                             Console.WriteLine($"{(int)ItemCategory.Food}. Food");
                             Console.WriteLine($"{(int)ItemCategory.Furniture}. Furniture");
                             Console.WriteLine($"{(int)ItemCategory.Toys}. Toys");
-
                             Console.Write("Select category number: ");
-                            int choiceID = int.Parse(Console.ReadLine());
 
-                            // Syntax: (ItemCategory)integer
-                            // Why: Converts the User's input (1) back into our Enum (ItemCategory.Electronics)
+                            int choiceID = int.Parse(Console.ReadLine());
                             ItemCategory choice = (ItemCategory)choiceID;
 
-                            // --- POLYMORPHISM SETUP ---
-                            // Syntax: ParentClass variable = null;
-                            // Why: We need a variable that can hold ANY child (Apple, Laptop, etc.).
                             Product newProduct = null;
 
-                            if (choice == ItemCategory.Food)
-                            {
-                                Console.Write("Enter Quantity: ");
-                                int qty = int.Parse(Console.ReadLine());
-                                // Syntax: new Apple(...)
-                                // Why: We instantiate the specific Child class here.
-                                newProduct = new Apple(name, price, qty);
-                            }
-                            else if (choice == ItemCategory.Electronics)
-                            {
-                                Console.Write("Enter Quantity: ");
-                                int qty = int.Parse(Console.ReadLine());
-                                newProduct = new Laptop(name, price, qty);
-                            }
-                            else if (choice == ItemCategory.Clothing)
-                            {
-                                Console.Write("Enter Quantity: ");
-                                int qty = int.Parse(Console.ReadLine());
-                                newProduct = new Shirt(name, price, qty);
-                            }
+                            Console.Write("Enter Quantity: ");
+                            int qty = int.Parse(Console.ReadLine());
+
+                            if (choice == ItemCategory.Food) newProduct = new Apple(name, price, qty);
+                            else if (choice == ItemCategory.Electronics) newProduct = new Laptop(name, price, qty);
+                            else if (choice == ItemCategory.Clothing) newProduct = new Shirt(name, price, qty);
                             else
                             {
                                 Console.WriteLine("Invalid category.");
-                                return;
+                                continue;
                             }
 
-                            // --- ADDING TO LIST ---
+                            // UPGRADE #2: ADDING TO DICTIONARY
                             if (newProduct != null)
                             {
-                                // Syntax: listName.Add(object)
-                                // Why: This saves the temporary variable into permanent memory.
-                                products.Add(newProduct);
+                                inventory.Add(newProduct.Name, newProduct);
                                 Console.WriteLine($"Success! Added {name} to inventory.");
                             }
                         }
                         catch (FormatException)
                         {
                             Console.WriteLine("Invalid number format.");
-                            return;
                         }
                     }
 
                     else if (input == "2")
                     {
                         Console.WriteLine("--- Inventory ---");
-                        // Syntax: foreach(var item in list)
-                        // Why: Iterates through the list one by one. 
-                        // 'product' here refers to the current item in the loop.
-                        foreach (var product in products)
+                        // UPGRADE #3: LOOPING VALUES
+                        // We iterate through 'inventory.Values' to get the Product objects
+                        foreach (var product in inventory.Values)
                         {
                             Console.WriteLine($"Name: {product.Name}, Price: {product.Price}, Qty: {product.Quantity}");
                         }
@@ -140,24 +109,15 @@ namespace SmartWareHouse
                         Console.WriteLine("Enter product name to ship:");
                         string nameToShip = Console.ReadLine();
 
-                        // --- LINQ SYNTAX ---
-                        // Syntax: list.FirstOrDefault(lambda_expression)
-                        // Logic: "Look at 'p' (each product). If p.Name matches user input, return it. Else return null."
-                        Product productToShip = products.FirstOrDefault(p => p.Name == nameToShip);
+                        // UPGRADE #4: INSTANT LOOKUP (No loops!) ⚡
+                        if (inventory.ContainsKey(nameToShip))
+                        {
+                            // We grab it directly using the Key
+                            Product productToShip = inventory[nameToShip];
 
-                        if (productToShip == null)
-                        {
-                            Console.WriteLine("Error: Product not found!");
-                        }
-                        else
-                        {
                             Console.WriteLine("Enter distance in miles:");
                             double distance = double.Parse(Console.ReadLine());
 
-                            // --- POLYMORPHISM CHECK ---
-                            // Syntax: 'is' keyword with variable assignment pattern
-                            // Why: Checks if the object HAS the interface methods. 
-                            // If yes, creates a temporary variable 'shippableItem' ready to use.
                             if (productToShip is IShippable shippableItem)
                             {
                                 double cost = shippableItem.CalculateShippingCost(distance);
@@ -168,13 +128,15 @@ namespace SmartWareHouse
                                 Console.WriteLine("This item cannot be shipped.");
                             }
                         }
+                        else
+                        {
+                            Console.WriteLine("Error: Product not found!");
+                        }
                     }
                     else if (input == "4")
                     {
-                        // --- LINQ FILTER ---
-                        // Syntax: .Where(p => condition).ToList()
-                        // Why: Creates a NEW list containing only items with Quantity < 5.
-                        var lowStockProducts = products.Where(p => p.Quantity < 5).ToList();
+                        // Update LINQ to use .Values
+                        var lowStockProducts = inventory.Values.Where(p => p.Quantity < 5).ToList();
 
                         if (lowStockProducts.Count == 0)
                         {
@@ -192,55 +154,66 @@ namespace SmartWareHouse
                     else if (input == "5")
                     {
                         Console.WriteLine("Goodbye!");
-                        break; // Syntax: break; exits the nearest loop (while(true)).
+                        break;
                     }
 
                 }
                 catch (FormatException)
                 {
-                    Console.WriteLine("Invalid input. Please enter a valid number.");
+                    Console.WriteLine("Invalid input.");
                 }
             }
         }
     }
 
-    // --- PARENT CLASS ---
+    // --- PARENT CLASS (PROFESSIONAL VERSION) ---
     class Product
     {
-        public string Name;
-        public int Price;
-        public int Quantity;
+        // 1. All Fields changed to Properties for JSON compatibility
+        public string Name { get; set; }
 
-        // Constructor
+        // 2. THE VAULT (Private Backing Field) 🔒
+        private int _price;
+
+        // 3. THE GUARD (Validation Logic) 🛡️
+        public int Price
+        {
+            get { return _price; }
+            set
+            {
+                if (value < 0)
+                {
+                    _price = 0; // The Shield blocks the negative number!
+                    Console.WriteLine("⚠️ WARNING: Class Shield blocked negative Price! Reset to 0.");
+                }
+                else
+                {
+                    _price = value;
+                }
+            }
+        }
+
+        public int Quantity { get; set; }
+
         public Product(string name, int price, int quantity)
         {
             this.Name = name;
+            // The Constructor goes through the Guard too!
             this.Price = price;
             this.Quantity = quantity;
         }
     }
 
-    // --- INTERFACE ---
-    // Syntax: interface IName
-    // Why: Defines a "Contract". Any class using this MUST implement CalculateShippingCost.
     interface IShippable
     {
         double CalculateShippingCost(double distance);
     }
 
-    // --- CHILD CLASSES ---
-    // Syntax: class Child : Parent, Interface
-    // 1. Inherits properties (Name, Price) from Product
-    // 2. Inherits behavior requirements from IShippable
     class Apple : Product, IShippable
     {
-        // Syntax: : base(name, price, quantity)
-        // Why: Passes the incoming data UP to the Parent (Product) constructor to handle storage.
         public Apple(string name, int price, int quantity) : base(name, price, quantity) { }
-
         public double CalculateShippingCost(double distance)
         {
-            // Custom Logic: Weight-based shipping
             return (0.50 * this.Quantity) + (0.05 * distance);
         }
     }
@@ -248,10 +221,8 @@ namespace SmartWareHouse
     class Laptop : Product, IShippable
     {
         public Laptop(string name, int price, int quantity) : base(name, price, quantity) { }
-
         public double CalculateShippingCost(double distance)
         {
-            // Custom Logic: Insurance-based shipping
             return 25.00 + (distance * 0.10);
         }
     }
@@ -259,10 +230,8 @@ namespace SmartWareHouse
     class Shirt : Product, IShippable
     {
         public Shirt(string name, int price, int quantity) : base(name, price, quantity) { }
-
         public double CalculateShippingCost(double distance)
         {
-            // Custom Logic: Flat-rate shipping
             return 0.02 * distance * this.Quantity;
         }
     }
